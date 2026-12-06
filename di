@@ -16,13 +16,13 @@ PY="${DI_PYTHON:-}"
 if [ -z "$PY" ]; then
   # Run each candidate: on Windows, python3/python may be Microsoft Store stubs that exist but fail.
   for candidate in python3 python "py -3"; do
-    if $candidate -c 'import sys; sys.exit(sys.version_info < (3, 10))' >/dev/null 2>&1; then
+    if $candidate -c 'import sys; sys.exit(sys.version_info < (3, 9))' >/dev/null 2>&1; then
       PY="$candidate"; break
     fi
   done
 fi
 if [ -z "$PY" ]; then
-  echo "di: no python3 found on PATH (set DI_PYTHON to override)" >&2
+  echo "di: needs Python 3.9 or newer and found none on PATH (set DI_PYTHON to override)" >&2
   exit 127
 fi
 

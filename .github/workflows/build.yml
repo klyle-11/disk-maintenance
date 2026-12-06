@@ -30,6 +30,26 @@ jobs:
         run: |
           pip install -r backend/requirements.txt pytest httpx
           python -m pytest -q backend/tests/test_di_runner.py
+      # di supports Python 3.9 (macOS's own): keep it running there.
+      - uses: actions/setup-python@v5
+        id: py39
+        with:
+          python-version: "3.9"
+          update-environment: false
+      - name: di on Python 3.9
+        env:
+          PYTHONPATH: backend
+          DI_TIPS: "0"
+        run: |
+          PY='${{ steps.py39.outputs.python-path }}'
+          "$PY" -m compileall -q backend/diskcli
+          for c in help "help scan" "scan backend" "snapshot backend" "growth backend" \
+                   "reclaim backend" "insights backend" "clean backend" snapshots summary \
+                   caches guard ballast tips; do
+            echo "::group::di $c"
+            "$PY" -m diskcli $c </dev/null
+            echo "::endgroup::"
+          done
       - uses: actions/setup-node@v4
         with:
           node-version: 22

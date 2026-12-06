@@ -1,6 +1,6 @@
 //! Finding a Python for `di`, and setting one up when the machine has none.
 //!
-//! `di` is Python 3.10+. The app looks for one the way a person would
+//! `di` is Python 3.9+. The app looks for one the way a person would
 //! (`DI_PYTHON`, the usual commands, and the places installers put Python
 //! that an app started from the Finder or Start menu can't see on its
 //! PATH). If there is none, it downloads a self-contained CPython build from
@@ -112,11 +112,11 @@ pub(crate) fn no_window(cmd: &mut Command) -> &mut Command {
     cmd
 }
 
-/// Does this command start a Python 3.10 or newer?
-fn is_python310(candidate: &[OsString]) -> bool {
+/// Does this command start a Python 3.9 or newer?
+fn is_supported_python(candidate: &[OsString]) -> bool {
     let mut cmd = Command::new(&candidate[0]);
     cmd.args(&candidate[1..])
-        .args(["-c", "import sys; sys.exit(sys.version_info < (3, 10))"])
+        .args(["-c", "import sys; sys.exit(sys.version_info < (3, 9))"])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
@@ -172,6 +172,9 @@ fn known_locations() -> Vec<PathBuf> {
         for dir in versions_in(framework, "3.") {
             out.push(dir.join("bin").join("python3"));
         }
+        // Apple's own (3.9), there only once the developer tools are installed.
+        out.push("/Library/Developer/CommandLineTools/usr/bin/python3".into());
+        out.push("/Applications/Xcode.app/Contents/Developer/usr/bin/python3".into());
     } else {
         out.push("/usr/local/bin/python3".into());
         out.push("/usr/bin/python3".into());
@@ -179,7 +182,7 @@ fn known_locations() -> Vec<PathBuf> {
     out
 }
 
-/// A Python 3.10+ that is already on this machine (or set up by the app
+/// A Python 3.9+ that is already on this machine (or set up by the app
 /// under `home`), as the command to start it.
 pub fn find(home: Option<&Path>) -> Option<Vec<OsString>> {
     if let Some(py) = std::env::var_os("DI_PYTHON").filter(|p| !p.is_empty()) {
@@ -187,7 +190,7 @@ pub fn find(home: Option<&Path>) -> Option<Vec<OsString>> {
     }
     if let Some(home) = home {
         let managed = managed_python(home);
-        if managed.is_file() && is_python310(&[managed.clone().into()]) {
+        if managed.is_file() && is_supported_python(&[managed.clone().into()]) {
             return Some(vec![managed.into()]);
         }
     }
@@ -198,14 +201,15 @@ pub fn find(home: Option<&Path>) -> Option<Vec<OsString>> {
     };
     for candidate in on_path {
         // macOS's /usr/bin/python3 is a stub that offers to install Apple's
-        // developer tools (whose Python is 3.9 anyway): never start it.
+        // developer tools when they're missing: never start it. When they are
+        // installed, their Python is found by its real path below.
         if cfg!(target_os = "macos")
             && which::which(candidate[0]).is_ok_and(|p| p.starts_with("/usr/bin"))
         {
             continue;
         }
         let candidate: Vec<OsString> = candidate.iter().map(OsString::from).collect();
-        if is_python310(&candidate) {
+        if is_supported_python(&candidate) {
             return Some(candidate);
         }
     }
@@ -213,7 +217,7 @@ pub fn find(home: Option<&Path>) -> Option<Vec<OsString>> {
         .into_iter()
         .filter(|p| p.is_file())
         .map(|p| vec![p.into_os_string()])
-        .find(|c| is_python310(c))
+        .find(|c| is_supported_python(c))
 }
 
 /// Download, check and unpack this machine's Python build under `home`, and
@@ -221,11 +225,11 @@ pub fn find(home: Option<&Path>) -> Option<Vec<OsString>> {
 /// person waiting. Safe to call when it is already there.
 pub fn install(home: &Path, mut progress: impl FnMut(&str)) -> Result<Vec<OsString>, String> {
     let python = managed_python(home);
-    if python.is_file() && is_python310(&[python.clone().into()]) {
+    if python.is_file() && is_supported_python(&[python.clone().into()]) {
         return Ok(vec![python.into()]);
     }
     let (triple, sha256) = build_for_this_machine().ok_or_else(|| {
-        "di needs Python 3.10 or newer. None was found, and there is no ready-made \
+        "di needs Python 3.9 or newer. None was found, and there is no ready-made \
          Python to set up for this kind of computer: install one, or set DI_PYTHON \
          to its path."
             .to_string()
@@ -234,7 +238,7 @@ pub fn install(home: &Path, mut progress: impl FnMut(&str)) -> Result<Vec<OsStri
 
     let url = download_url(triple);
     progress(&format!(
-        "No Python 3.10+ found, so di is setting up its own (Python {VERSION}, one time)."
+        "No Python 3.9+ found, so di is setting up its own (Python {VERSION}, one time)."
     ));
     let archive = home.join(format!("{}.part", archive_name(triple)));
     let result = download(&agent(true), &url, &archive, sha256, &mut progress)
@@ -242,12 +246,12 @@ pub fn install(home: &Path, mut progress: impl FnMut(&str)) -> Result<Vec<OsStri
     let _ = fs::remove_file(&archive);
     result.map_err(|e| {
         format!(
-            "{e}. di needs Python 3.10 or newer: connect to the internet and try again, \
+            "{e}. di needs Python 3.9 or newer: connect to the internet and try again, \
              or install Python from python.org (or set DI_PYTHON to its path)."
         )
     })?;
 
-    if !is_python310(&[python.clone().into()]) {
+    if !is_supported_python(&[python.clone().into()]) {
         return Err(format!(
             "the Python set up in {} does not start",
             home.display()

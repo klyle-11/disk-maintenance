@@ -11,7 +11,7 @@
 //! line typed there to the run with [`DiRunner::send_input`], and di asks
 //! y/n before deleting anything.
 //!
-//! The app bundles diskcli's sources and runs them with a Python 3.10+: the
+//! The app bundles diskcli's sources and runs them with a Python 3.9+: the
 //! machine's own (see [`crate::python::find`]), or, when it has none, one the
 //! app downloads into its data folder the first time di runs
 //! ([`DiRunner::setup_python`]).
@@ -72,7 +72,7 @@ pub struct DiRunner {
 }
 
 /// What the di window shows when there is no Python and none could be set up.
-const NO_PYTHON: &str = "di needs Python 3.10 or newer and none was found. \
+const NO_PYTHON: &str = "di needs Python 3.9 or newer and none was found. \
     It sets one up by itself the next time a command runs; or install Python \
     from python.org, or set DI_PYTHON to its path.";
 
@@ -403,7 +403,7 @@ mod tests {
     fn runner() -> Option<DiRunner> {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../backend");
         let runner = DiRunner::new(root);
-        // These tests need a Python 3.10+, like di itself.
+        // These tests need a Python 3.9+, like di itself.
         runner.python_command().is_ok().then_some(runner)
     }
 

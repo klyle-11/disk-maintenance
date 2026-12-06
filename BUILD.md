@@ -107,14 +107,16 @@ tests both cases in CI.
 
 `di` stays Python. The app bundles diskcli's sources (`bundle.resources` in
 `tauri.conf.json` puts `backend/diskcli/*.py` under `py/diskcli/`) and runs
-them with a Python 3.10+ (`core/src/python.rs`):
+them with a Python 3.9+ (`core/src/python.rs`):
 
 1. `DI_PYTHON`, if set.
 2. The Python the app set up earlier (see 4).
 3. `py -3` / `python` / `python3` on the PATH (never macOS's `/usr/bin/python3`
    stub), then where installers put Python, since an app opened from the Finder
-   or Start menu doesn't get a shell's PATH: Homebrew and python.org on macOS,
-   `%LOCALAPPDATA%\Programs\Python` and Program Files on Windows.
+   or Start menu doesn't get a shell's PATH: Homebrew, python.org and, last,
+   the Python in Apple's command line developer tools (by its real path, so
+   the stub never runs) on macOS; `%LOCALAPPDATA%\Programs\Python` and
+   Program Files on Windows.
 4. None found: the first di command downloads a self-contained CPython from
    python-build-standalone (about 35 MB; the release and each platform's
    SHA-256 are pinned in `python.rs`), checks it, and unpacks it into
